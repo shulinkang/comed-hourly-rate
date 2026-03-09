@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>ComEd Hourly Price</title>
+  <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=IBM+Plex+Mono:wght@300;500&display=swap" rel="stylesheet"/>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #0d0d0d;
+      --card: #141414;
+      --text: #e8e8e8;
+      --muted: #666;
+      --accent: #fff;
+      --glow: rgba(255,255,255,0.05);
+      --status-color: #4ade80;
+      --status-glow: rgba(74, 222, 128, 0.3);
+    }
+
+    body {
+      font-family: 'IBM Plex Mono', monospace;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      position: relative;
+    }
+
+    /* Scanline overlay */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background: repeating-linear-gradient(
+        0deg,
+        transparent,
+        transparent 2px,
+        rgba(0,0,0,0.08) 2px,
+        rgba(0,0,0,0.08) 4px
+      );
+      pointer-events: none;
+      z-index: 10;
+    }
+
+    /* Grid background */
+    body::after {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(255,255,255,0.015) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255,255,255,0.015) 1px, transparent 1px);
+      background-size: 60px 60px;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .container {
+      position: relative;
+      z-index: 1;
+      text-align: center;
+      padding: 2rem;
+    }
+
+    .label {
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 0.65rem;
+      font-weight: 300;
+      letter-spacing: 0.4em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 1rem;
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 4px;
+      padding: 3rem 5rem;
+      position: relative;
+      box-shadow:
+        0 0 80px rgba(0,0,0,0.6),
+        inset 0 1px 0 rgba(255,255,255,0.06);
+      transition: box-shadow 0.8s ease, border-color 0.8s ease;
+    }
+
+    .card.green {
+      border-color: rgba(74, 222, 128, 0.35);
+      box-shadow: 0 0 80px rgba(0,0,0,0.6), 0 0 40px rgba(74, 222, 128, 0.1), inset 0 1px 0 rgba(255,255,255,0.06);
+    }
+    .card.orange {
+      border-color: rgba(251, 146, 60, 0.35);
+      box-shadow: 0 0 80px rgba(0,0,0,0.6), 0 0 40px rgba(251, 146, 60, 0.1), inset 0 1px 0 rgba(255,255,255,0.06);
+    }
+    .card.red {
+      border-color: rgba(248, 113, 113, 0.35);
+      box-shadow: 0 0 80px rgba(0,0,0,0.6), 0 0 40px rgba(248, 113, 113, 0.1), inset 0 1px 0 rgba(255,255,255,0.06);
+    }
+
+    /* Corner accents */
+    .card::before, .card::after {
+      content: '';
+      position: absolute;
+      width: 12px; height: 12px;
+      border-color: var(--status-color);
+      border-style: solid;
+      opacity: 0.5;
+      transition: border-color 0.8s ease;
+    }
+    .card::before { top: -1px; left: -1px; border-width: 2px 0 0 2px; }
+    .card::after  { bottom: -1px; right: -1px; border-width: 0 2px 2px 0; }
+
+    .card.green::before, .card.green::after { border-color: #4ade80; }
+    .card.orange::before, .card.orange::after { border-color: #fb923c; }
+    .card.red::before, .card.red::after { border-color: #f87171; }
+
+    .price-display {
+      font-family: 'Bebas Neue', sans-serif;
+      font-size: 9rem;
+      line-height: 1;
+      letter-spacing: 0.02em;
+      color: var(--accent);
+      transition: color 0.8s ease, text-shadow 0.8s ease;
+      text-shadow: 0 0 60px rgba(255,255,255,0.1);
+    }
+
+    .price-display.green { color: #4ade80; text-shadow: 0 0 60px rgba(74,222,128,0.4); }
+    .price-display.orange { color: #fb923c; text-shadow: 0 0 60px rgba(251,146,60,0.4); }
+    .price-display.red { color: #f87171; text-shadow: 0 0 60px rgba(248,113,113,0.4); }
+
+    .unit {
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 0.7rem;
+      font-weight: 300;
+      letter-spacing: 0.3em;
+      color: var(--muted);
+      margin-top: 0.25rem;
+    }
+
+    .status-bar {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 1rem;
+      margin-top: 2.5rem;
+      padding-top: 1.5rem;
+      border-top: 1px solid rgba(255,255,255,0.06);
+    }
+
+    .status-dot {
+      width: 7px; height: 7px;
+      border-radius: 50%;
+      background: var(--muted);
+      transition: background 0.8s ease, box-shadow 0.8s ease;
+    }
+    .status-dot.active.green { background: #4ade80; box-shadow: 0 0 10px #4ade80; }
+    .status-dot.active.orange { background: #fb923c; box-shadow: 0 0 10px #fb923c; }
+    .status-dot.active.red { background: #f87171; box-shadow: 0 0 10px #f87171; }
+    .status-dot.pulse { animation: pulse 2s infinite; }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.3; }
+    }
+
+    .status-text {
+      font-size: 0.6rem;
+      font-weight: 300;
+      letter-spacing: 0.3em;
+      text-transform: uppercase;
+      color: var(--muted);
+      transition: color 0.8s ease;
+    }
+
+    .tier-label {
+      font-family: 'Bebas Neue', sans-serif;
+      font-size: 1.1rem;
+      letter-spacing: 0.25em;
+      margin-top: 1rem;
+      transition: color 0.8s ease;
+      color: var(--muted);
+    }
+    .tier-label.green { color: #4ade80; }
+    .tier-label.orange { color: #fb923c; }
+    .tier-label.red { color: #f87171; }
+
+    .refresh-info {
+      margin-top: 2.5rem;
+      font-size: 0.55rem;
+      letter-spacing: 0.35em;
+      text-transform: uppercase;
+      color: #444;
+    }
+
+    .countdown {
+      color: #555;
+      font-size: 0.6rem;
+      letter-spacing: 0.2em;
+      margin-top: 0.4rem;
+    }
+
+    /* Loading / error state */
+    .loading .price-display { opacity: 0.2; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+    .card { animation: fadeIn 0.6s ease both; }
+
+    @media (max-width: 480px) {
+      .price-display { font-size: 6rem; }
+      .card { padding: 2rem 3rem; }
+    }
+  </style>
+</head>
+<body>
+
+<div class="container">
+  <div class="label">ComEd Hourly Pricing</div>
+
+  <div class="card" id="card">
+    <div class="price-display" id="price">--.-</div>
+    <div class="unit">¢ / kWh — Current Hour Average</div>
+    <div class="tier-label" id="tierLabel">—</div>
+
+    <div class="status-bar">
+      <div class="status-dot pulse" id="dot"></div>
+      <div class="status-text" id="statusText">Fetching data…</div>
+    </div>
+  </div>
+
+  <div class="refresh-info">Auto-refreshes every 5 minutes</div>
+  <div class="countdown" id="countdown"></div>
+</div>
+
+<script>
+  const API_URL = 'https://hourlypricing.comed.com/api?type=currenthouraverage';
+  let nextRefresh = Date.now();
+  let countdownInterval;
+
+  async function fetchPrice() {
+    const card = document.getElementById('card');
+    const priceEl = document.getElementById('price');
+    const dotEl = document.getElementById('dot');
+    const statusEl = document.getElementById('statusText');
+    const tierEl = document.getElementById('tierLabel');
+
+    dotEl.className = 'status-dot pulse';
+    statusEl.textContent = 'Fetching data…';
+
+    try {
+      const res = await fetch(API_URL);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+
+      const raw = data[0]?.price ?? data?.price ?? data;
+      const price = parseFloat(raw);
+      if (isNaN(price)) throw new Error('Invalid price data');
+
+      priceEl.textContent = price.toFixed(1);
+
+      let tier, colorClass;
+      if (price < 6) {
+        tier = 'Low — Good time to use electricity';
+        colorClass = 'green';
+      } else if (price <= 12) {
+        tier = 'Moderate — Normal usage';
+        colorClass = 'orange';
+      } else {
+        tier = 'High — Reduce usage if possible';
+        colorClass = 'red';
+      }
+
+      // Apply color class
+      ['green','orange','red'].forEach(c => {
+        card.classList.remove(c);
+        priceEl.classList.remove(c);
+        tierEl.classList.remove(c);
+        dotEl.classList.remove(c);
+      });
+      card.classList.add(colorClass);
+      priceEl.classList.add(colorClass);
+      tierEl.classList.add(colorClass);
+      dotEl.classList.add('active', colorClass);
+      dotEl.classList.remove('pulse');
+
+      tierEl.textContent = tier;
+      statusEl.textContent = `Updated ${new Date().toLocaleTimeString()}`;
+
+    } catch (err) {
+      priceEl.textContent = 'ERR';
+      statusEl.textContent = 'Failed to load — retrying…';
+      tierEl.textContent = err.message;
+      console.error(err);
+    }
+
+    // Schedule next
+    nextRefresh = Date.now() + 5 * 60 * 1000;
+  }
+
+  function updateCountdown() {
+    const remaining = Math.max(0, Math.ceil((nextRefresh - Date.now()) / 1000));
+    const m = Math.floor(remaining / 60);
+    const s = remaining % 60;
+    document.getElementById('countdown').textContent =
+      `Next refresh in ${m}:${String(s).padStart(2,'0')}`;
+  }
+
+  fetchPrice();
+  setInterval(fetchPrice, 5 * 60 * 1000);
+  setInterval(updateCountdown, 1000);
+</script>
+</body>
+</html>
