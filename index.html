@@ -30,6 +30,10 @@
       justify-content: center;
       overflow: hidden;
       position: relative;
+      cursor: pointer;
+      -webkit-tap-highlight-color: transparent;
+      -webkit-user-select: none;
+      user-select: none;
     }
 
     /* Scanline overlay */
@@ -232,16 +236,16 @@
     </div>
   </div>
 
-  <div class="refresh-info">Auto-refreshes every 5 minutes</div>
-  <div class="countdown" id="countdown"></div>
+  <div class="refresh-info">Tap anywhere to refresh</div>
 </div>
 
 <script>
   const API_URL = 'https://hourlypricing.comed.com/api?type=currenthouraverage';
-  let nextRefresh = Date.now();
-  let countdownInterval;
+  let isLoading = false;
 
   async function fetchPrice() {
+    if (isLoading) return;
+    isLoading = true;
     const card = document.getElementById('card');
     const priceEl = document.getElementById('price');
     const dotEl = document.getElementById('dot');
@@ -292,26 +296,16 @@
 
     } catch (err) {
       priceEl.textContent = 'ERR';
-      statusEl.textContent = 'Failed to load — retrying…';
+      statusEl.textContent = 'Failed to load — tap to retry';
       tierEl.textContent = err.message;
       console.error(err);
     }
 
-    // Schedule next
-    nextRefresh = Date.now() + 5 * 60 * 1000;
-  }
-
-  function updateCountdown() {
-    const remaining = Math.max(0, Math.ceil((nextRefresh - Date.now()) / 1000));
-    const m = Math.floor(remaining / 60);
-    const s = remaining % 60;
-    document.getElementById('countdown').textContent =
-      `Next refresh in ${m}:${String(s).padStart(2,'0')}`;
+    isLoading = false;
   }
 
   fetchPrice();
-  setInterval(fetchPrice, 5 * 60 * 1000);
-  setInterval(updateCountdown, 1000);
+  document.addEventListener('click', fetchPrice);
 </script>
 </body>
 </html>
